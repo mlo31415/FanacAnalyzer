@@ -244,7 +244,8 @@ def ReadFanacFanzineIndexPageNew(fanzineName: str, directoryUrl: str, html: str,
 
     editors=ExtractBetweenHTMLComments(html, "eds")
     editors=editors.replace("<br/>", "<br>").replace("\n", "<br>")
-    editors=[RemoveHyperlink(x).strip() for x in editors.split("<br>")]
+    # FanzinesEditor now writes the editors as one comma-separated line of links, so a piece can hold several of them
+    editors=[RemoveHyperlink(x, repeat=True).strip() for x in editors.split("<br>")]
     editors=[x for x in editors if len(x.strip()) > 0]
     editors=", ".join(editors)
     country=ExtractBetweenHTMLComments(html, "loc")
