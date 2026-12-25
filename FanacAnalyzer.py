@@ -787,10 +787,12 @@ def main():
             columnheaders=["title", "1st Editor", "Editor 2", "Editor 3", "Editor 4", "Multiple Editors", "country", "number", "date", "code", "code_group", "pages", "apa", "mailing", "comment", "url", "display name", "tags"]
             filewriter.writerow(columnheaders)
 
-            # Fanac usually separates several editors cleanly -- with a slash, sometimes a comma or ampersand, or the
-            # word "and".  The first four editors get their own columns; any beyond the fourth spill into "Multiple
-            # Editors".  "various" is fanac's placeholder for an unlisted crowd, so it goes straight to that column.
-            editorSep=re.compile(r"\s*(?:[,/&]|\band\b)\s*", re.IGNORECASE)
+            # Fanac usually separates several editors cleanly, with a slash (sometimes a comma or ampersand).  The first
+            # four editors get their own columns; any beyond the fourth spill into "Multiple Editors".  The whole string
+            # goes to "Multiple Editors" instead (leaving the four columns blank) when it is fanac's "various" placeholder
+            # or joins names with the word "and" -- "and" often shares a surname (e.g. "Len and June Moffatt") and so
+            # can't be split into clean single names.
+            editorSep=re.compile(r"\s*[,/&]\s*")
 
             for issue in fanacIssueList:
                 # Fall back to the series editor when the issue itself names none.
@@ -798,7 +800,7 @@ def main():
                 editor=editor.strip()
                 eds=["", "", "", ""]
                 multipleEditors=""
-                if editor.lower() == "various":
+                if editor.lower() == "various" or re.search(r"\band\b", editor, re.IGNORECASE):
                     multipleEditors=editor
                 elif editor != "":
                     parts=[p.strip() for p in editorSep.split(editor) if p.strip() != ""]
