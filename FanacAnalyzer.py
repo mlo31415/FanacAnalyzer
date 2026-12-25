@@ -771,6 +771,56 @@ def main():
 
     #-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
     #-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+    # The Great Index staging CSV: one row per fanzine issue, using the columns shared with the other Great Index
+    # source extracts (so the per-source CSVs line up for the merge) plus three fanac-only extras -- the issue's URL,
+    # its display name and its tags.  Editor names and country are taken raw from fanac; People and country authority
+    # is applied later in the merge phase, not here.  code, code_group, apa and comment have no fanac equivalent and
+    # stay blank so the column layout still matches the other extracts.
+    report="Great Index"
+    if len(reportsToRun) == 0 or report in reportsToRun:
+        Log(f"Begin Report: '{report}'", timestamp=True)
+        greatIndexCSVFile=Settings().Get("great index csv file", "Fanac.csv")
+
+        with open(os.path.join(reportFilePath, greatIndexCSVFile), 'w', newline="", encoding="utf-8-sig") as csvfile:
+            filewriter=csv.writer(csvfile, quoting=csv.QUOTE_MINIMAL)
+
+            columnheaders=["title", "1st Editor", "Multiple Editors", "country", "number", "date", "code", "code_group", "pages", "apa", "mailing", "comment", "url", "display name", "tags"]
+            filewriter.writerow(columnheaders)
+
+            # Fanac joins several editors with a comma (sometimes a slash or ampersand, or the word "and"), so any of
+            # those -- or the placeholder "various" -- means we can't call it a single editor.
+            multiEd=re.compile(r"[,/&]|\band\b", re.IGNORECASE)
+
+            for issue in fanacIssueList:
+                # Fall back to the series editor when the issue itself names none.
+                editor=issue.Editor if issue.Editor != "" else issue.Series.Editor
+                editor=editor.strip()
+                if multiEd.search(editor) or editor.lower() == "various":
+                    firstEditor=""
+                    multipleEditors=editor
+                else:
+                    firstEditor=editor
+                    multipleEditors=""
+
+                # Split the FIS into its serial (number) and date parts, each blank when absent.
+                fis=issue.FIS
+                number=str(fis.FS).strip() if fis is not None and not fis.FS.IsEmpty() else ""
+                date=str(fis.FD).strip() if fis is not None and not fis.FD.IsEmpty() else ""
+
+                pages=issue.RawPagecount if issue.RawPagecount > 0 else ""
+                # issue.URL is built with os.path.join, which puts a Windows backslash at the directory boundary; a URL
+                # needs forward slashes.
+                url=issue.URL.replace("\\", "/") if issue.PageFilename != "" else ""
+                mailing="; ".join(issue.Mailings)
+                tags="; ".join(issue.Taglist)
+
+                filewriter.writerow([issue.SeriesName, firstEditor, multipleEditors, issue.Locale.CountryName, number, date,
+                                     "", "", pages, "", mailing, "", url, issue.DisplayName, tags])
+
+        Log(f"Complete: {report}", timestamp=True)
+
+    #-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+    #-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
     # The APA mailing pages.  (This was the separate FanacMailings program until 2026-09-17.)
     # It is a whole family of pages rather than a single file, so it lives in its own module and gets its own subdirectory.
     report="APA mailings"
