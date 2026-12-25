@@ -774,8 +774,8 @@ def main():
     # The Great Index staging CSV: one row per fanzine issue, using the columns shared with the other Great Index
     # source extracts (so the per-source CSVs line up for the merge) plus three fanac-only extras -- the issue's URL,
     # its display name and its tags.  Editor names and country are taken raw from fanac; People and country authority
-    # is applied later in the merge phase, not here.  code, code_group, apa and comment have no fanac equivalent and
-    # stay blank so the column layout still matches the other extracts.
+    # is applied later in the merge phase, not here.  code, code_group and comment have no fanac equivalent and stay
+    # blank so the column layout still matches the other extracts.
     report="Great Index"
     if len(reportsToRun) == 0 or report in reportsToRun:
         Log(f"Begin Report: '{report}'", timestamp=True)
@@ -784,23 +784,28 @@ def main():
         with open(os.path.join(reportFilePath, greatIndexCSVFile), 'w', newline="", encoding="utf-8-sig") as csvfile:
             filewriter=csv.writer(csvfile, quoting=csv.QUOTE_MINIMAL)
 
-            columnheaders=["title", "1st Editor", "Multiple Editors", "country", "number", "date", "code", "code_group", "pages", "apa", "mailing", "comment", "url", "display name", "tags"]
+            columnheaders=["title", "1st Editor", "Editor 2", "Editor 3", "Editor 4", "Multiple Editors", "country", "number", "date", "code", "code_group", "pages", "apa", "mailing", "comment", "url", "display name", "tags"]
             filewriter.writerow(columnheaders)
 
-            # Fanac joins several editors with a comma (sometimes a slash or ampersand, or the word "and"), so any of
-            # those -- or the placeholder "various" -- means we can't call it a single editor.
-            multiEd=re.compile(r"[,/&]|\band\b", re.IGNORECASE)
+            # Fanac usually separates several editors cleanly -- with a slash, sometimes a comma or ampersand, or the
+            # word "and".  The first four editors get their own columns; any beyond the fourth spill into "Multiple
+            # Editors".  "various" is fanac's placeholder for an unlisted crowd, so it goes straight to that column.
+            editorSep=re.compile(r"\s*(?:[,/&]|\band\b)\s*", re.IGNORECASE)
 
             for issue in fanacIssueList:
                 # Fall back to the series editor when the issue itself names none.
                 editor=issue.Editor if issue.Editor != "" else issue.Series.Editor
                 editor=editor.strip()
-                if multiEd.search(editor) or editor.lower() == "various":
-                    firstEditor=""
+                eds=["", "", "", ""]
+                multipleEditors=""
+                if editor.lower() == "various":
                     multipleEditors=editor
-                else:
-                    firstEditor=editor
-                    multipleEditors=""
+                elif editor != "":
+                    parts=[p.strip() for p in editorSep.split(editor) if p.strip() != ""]
+                    for i in range(min(4, len(parts))):
+                        eds[i]=parts[i]
+                    if len(parts) > 4:
+                        multipleEditors="; ".join(parts[4:])
 
                 # Split the FIS into its serial (number) and date parts, each blank when absent.
                 fis=issue.FIS
@@ -811,11 +816,28 @@ def main():
                 # issue.URL is built with os.path.join, which puts a Windows backslash at the directory boundary; a URL
                 # needs forward slashes.
                 url=issue.URL.replace("\\", "/") if issue.PageFilename != "" else ""
-                mailing="; ".join(issue.Mailings)
+
+                # Each fanac mailing is "<apa name> <mailing number>" (the name may itself contain spaces, e.g.
+                # "Shadow FAPA 6").  Split them into the apa and mailing columns, keeping the two lists in step for the
+                # rare issue that was in more than one mailing.  Spellings are left raw; canonicalization waits for the merge.
+                apas=[]
+                mailingNums=[]
+                for m in issue.Mailings:
+                    toks=m.split()
+                    if len(toks) >= 2:
+                        apas.append(" ".join(toks[:-1]))
+                        mailingNums.append(toks[-1])
+                    elif len(toks) == 1:
+                        apas.append(toks[0])
+                        mailingNums.append("")
+                apa="; ".join(apas)
+                mailing="; ".join(mailingNums)
+
                 tags="; ".join(issue.Taglist)
 
-                filewriter.writerow([issue.SeriesName, firstEditor, multipleEditors, issue.Locale.CountryName, number, date,
-                                     "", "", pages, "", mailing, "", url, issue.DisplayName, tags])
+                filewriter.writerow([issue.SeriesName, eds[0], eds[1], eds[2], eds[3], multipleEditors,
+                                     issue.Locale.CountryName, number, date, "", "", pages, apa, mailing, "", url,
+                                     issue.DisplayName, tags])
 
         Log(f"Complete: {report}", timestamp=True)
 
