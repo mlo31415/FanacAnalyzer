@@ -21,7 +21,7 @@ import FanacOrgReaders
 from SharedReaders import FetchFileFromServer, InputFilePathname
 
 from Settings import Settings
-from FanzineIssueSpecPackage import FanzineIssueInfo, FanzineCounts, FanzineDate
+from FanzineIssueSpecPackage import FanzineIssueInfo, FanzineCounts, FanzineDate, FanzineSerial
 from Log import Log, LogOpen, LogClose, LogFailureAndRaiseIfMissing, LogError
 from HelpersPackage import ReadList, FormatLink, RemoveArticles, UnicodeToHtml2
 from HelpersPackage import RemoveAllHTMLTags2, FlattenPersonsNameForSorting, FlattenTextForSorting
@@ -840,6 +840,21 @@ def main():
                 filewriter.writerow([issue.SeriesName, eds[0], eds[1], eds[2], eds[3], multipleEditors,
                                      issue.Locale.CountryName, number, date, "", "", pages, apa, mailing, "", url,
                                      issue.DisplayName, tags])
+
+                # A crossover/joint issue names a second fanzine after an '&' or '/', each with its own
+                # number -- e.g. "Beagle's World Revisited 27 & G'nel 48".  The row above is the first
+                # zine (this page's series, serial #27); emit the second zine (G'nel #48) as its own
+                # Great Index row, sharing this issue's scan, editors, date and mailing.  Only fires when
+                # the part after the separator is itself a named zine with a number (so "Checkpoint 4 & 5"
+                # and a trailing mailing like "FAPA 157" do not).
+                xover=re.match(r"^.*?\S\s+\d[\w.]*\s*[&/]\s*(?P<name>\S.*?)\s+(?P<num>\d[\w.]*)\s*$", issue.IssueName)
+                if xover is not None and re.search(r"[A-Za-z]", xover.group("name")):
+                    xname=xover.group("name").strip()
+                    xnum=str(FanzineSerial().Match(xover.group("num")))
+                    xdisplay=(xname+" "+date+"  "+xnum).strip() if date else (xname+"  "+xnum)
+                    filewriter.writerow([xname, eds[0], eds[1], eds[2], eds[3], multipleEditors,
+                                         issue.Locale.CountryName, xnum, date, "", "", pages, apa, mailing, "", url,
+                                         xdisplay, tags])
 
         Log(f"Complete: {report}", timestamp=True)
 

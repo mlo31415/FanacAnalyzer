@@ -433,7 +433,14 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         #   Vn  -- a volume number, but where's the issue?
         #   Vn[,] #m  -- a volume and number-within-volume
         #   Vn.m -- ditto
-        ser=FanzineSerial().Match(titleText if not isinstance(titleText, list) else titleText[0])
+        serialText=titleText if not isinstance(titleText, list) else titleText[0]
+        # A crossover/joint issue names two zines after an '&' or '/', e.g. "Beagle's World Revisited
+        # 27 & G'nel 48".  The serial belongs to the first (this page's zine), so match only the part
+        # before the separator when that part already ends in a number (otherwise leave it alone).
+        head=re.split(r"\s+[&/]\s+", serialText, maxsplit=1)[0]
+        if head != serialText and re.search(r"\d\s*$", head):
+            serialText=head
+        ser=FanzineSerial().Match(serialText)
 
         # Some indexes have fanzine names ending in <month> <year>.  We'll detect these by looking for a trailing number between 1930 and 2050, and reject
         # getting vol/ser, etc., from the title if we find it.
