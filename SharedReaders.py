@@ -214,7 +214,14 @@ def ExtractSerial(columnHeaders: list[str], row: list[TextAndHref]) -> FanzineSe
 
     titleText=GetCellValueByColHeader(columnHeaders, row, ["Text", "Issue"]).Text
 
-    return ExtractSerialNumber(volText, numText, wholeText, volNumText, titleText)
+    ser=ExtractSerialNumber(volText, numText, wholeText, volNumText, titleText)
+    if str(ser) == "":
+        # Some pages head the name column "Title" instead.  Take the number from there when the page gives none itself,
+        # but not from a name which ends in a year.
+        titleText=GetCellValueByColHeader(columnHeaders, row, "Title").Text
+        if re.search(r"[ #]\d+[a-z]?$", titleText) and not re.search(r"\b(19|20)\d\d$", titleText):
+            ser=ExtractSerialNumber(volText, numText, wholeText, volNumText, titleText)
+    return ser
 
 
 #============================================================================================
@@ -444,6 +451,10 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         # and takes the 5 for a whole number otherwise, so hand it just that part.
         m=re.search(r"\bV\d+\s*#\d+\w?$", serialText.strip())
         ser=FanzineSerial().Match(serialText if m is None else m.group())
+        # Nor does it know a decimal with a letter: it takes "23.1A" for "1A"
+        m=re.search(r"(?<![\d.])(\d+\.\d+)([A-Za-z])$", serialText.strip())
+        if m is not None:
+            ser=FanzineSerial(Num=float(m.group(1)), WSuffix=m.group(2))
 
         # Some indexes have fanzine names ending in <month> <year>.  We'll detect these by looking for a trailing number between 1930 and 2050, and reject
         # getting vol/ser, etc., from the title if we find it.
