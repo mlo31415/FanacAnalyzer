@@ -784,7 +784,7 @@ def main():
         with open(os.path.join(reportFilePath, greatIndexCSVFile), 'w', newline="", encoding="utf-8-sig") as csvfile:
             filewriter=csv.writer(csvfile, quoting=csv.QUOTE_MINIMAL)
 
-            columnheaders=["title", "1st Editor", "Editor 2", "Editor 3", "Editor 4", "Multiple Editors", "country", "number", "date", "code", "code_group", "pages", "apa", "mailing", "comment", "url", "display name", "tags"]
+            columnheaders=["title", "1st Editor", "Editor 2", "Editor 3", "Editor 4", "Multiple Editors", "country", "number", "date", "code", "code_group", "pages", "apa", "mailing", "comment", "url", "display name", "tags", "link text"]
             filewriter.writerow(columnheaders)
 
             # Fanac usually separates several editors cleanly, with a slash (sometimes a comma or ampersand).  The first
@@ -839,7 +839,7 @@ def main():
 
                 filewriter.writerow([issue.SeriesName, eds[0], eds[1], eds[2], eds[3], multipleEditors,
                                      issue.Locale.CountryName, number, date, "", "", pages, apa, mailing, "", url,
-                                     issue.DisplayName, tags])
+                                     issue.DisplayName, tags, issue.IssueName])
 
                 # A crossover/joint issue names a second fanzine after an '&' or '/', each with its own
                 # number -- e.g. "Beagle's World Revisited 27 & G'nel 48".  The row above is the first
@@ -854,7 +854,7 @@ def main():
                     xdisplay=(xname+" "+date+"  "+xnum).strip() if date else (xname+"  "+xnum)
                     filewriter.writerow([xname, eds[0], eds[1], eds[2], eds[3], multipleEditors,
                                          issue.Locale.CountryName, xnum, date, "", "", pages, apa, mailing, "", url,
-                                         xdisplay, tags])
+                                         xdisplay, tags, issue.IssueName])
 
         Log(f"Complete: {report}", timestamp=True)
 

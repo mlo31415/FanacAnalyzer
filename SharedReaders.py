@@ -440,7 +440,10 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         head=re.split(r"\s+[&/]\s+", serialText, maxsplit=1)[0]
         if head != serialText and re.search(r"\d\s*$", head):
             serialText=head
-        ser=FanzineSerial().Match(serialText)
+        # A title ending in "V4#5" gives a volume and number.  Match() only looks for that at the start of its string,
+        # and takes the 5 for a whole number otherwise, so hand it just that part.
+        m=re.search(r"\bV\d+\s*#\d+\w?$", serialText.strip())
+        ser=FanzineSerial().Match(serialText if m is None else m.group())
 
         # Some indexes have fanzine names ending in <month> <year>.  We'll detect these by looking for a trailing number between 1930 and 2050, and reject
         # getting vol/ser, etc., from the title if we find it.
