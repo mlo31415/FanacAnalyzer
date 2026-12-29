@@ -112,6 +112,12 @@ def DecodeTableRow(columnHeaders: list[str], tableRow: list[TextAndHref], iRow: 
     # We have to treat the Text column specially, since it contains the critical href we need.
     date=ExtractDate(columnHeaders, tableRow)
     ser=ExtractSerial(columnHeaders, tableRow)
+    # Fantasy Rotator's numbers are the number of a Cult mailing with something added for fun, e.g., "74.3333495", "187,nein" or "273ii".
+    # Only the whole number at the start counts.
+    if "/fantasy_rotator" in directoryUrl.lower():
+        m=re.match(r"\d+", GetCellValueByColHeader(columnHeaders, tableRow, "Whole").Text)
+        if m is not None:
+            ser=FanzineSerial(Whole=int(m.group()))
     fis=FanzineIssueSpec(FD=date, FS=ser)
     title=ExtractIssueNameAndHref(columnHeaders, tableRow)
     if "fanac.org/fanzines/" in title.Url.lower() and title.Url[-1] == "/":
@@ -428,6 +434,28 @@ def DoubleIssueNumber(columnHeaders: list[str], row: list[TextAndHref], name: st
 
 
 #============================================================================================
+# Remove a date from the end of an issue's name, e.g., "Tyke February 1958", "Club Notice 09/28/90", "Science Fiction News Jan 69"
+# or "TAFF Ballot 1985-1986", so that the year isn't taken for the issue's number.
+def RemoveTrailingDate(name: str) -> str:
+    month=r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+    year=r"(?:18|19|20)\d\ds?"
+    for pattern in (
+        r"\b\d{1,2}/\d{1,2}/\d{2}(?:\d{2})?",         # 09/28/90
+        r"\b"+year+r" ?[-/] ?\d{1,2}",                 # 1977/78, 1945-11
+        r"\b(?:\d{1,2} )?"+month+r"(?: \d{1,2})?,? ?"+year,    # January 1, 1966 or 9 May 2002
+        r"\b"+month+r" '?[3-9]\d",                     # Jan 69
+        r"(?<![A-Za-z]-)(?<!#)\b"+year,                # 1985, but "TNFF-1905" is Volume 19, Number 5
+        r"'\d\d",                                      # '73
+        r"\b\dQ\d\d",                                 # 1Q70
+        r"(?<!\d )\b\d{1,2}/\d\d",                    # 2/80
+    ):
+        m=re.search(pattern+r"$", name.strip(), re.IGNORECASE)
+        if m is not None:
+            return RemoveTrailingDate(name.strip()[:m.start()].rstrip(" ,-:"))     # It may be the end of a range, "Dec 81-Jan 82"
+    return name
+
+
+#============================================================================================
 def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: str, titleText: str) -> FanzineSerial:
     wholeInt=None
     volInt=None
@@ -491,9 +519,14 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         # A crossover/joint issue names two zines after an '&' or '/', e.g. "Beagle's World Revisited
         # 27 & G'nel 48".  The serial belongs to the first (this page's zine), so match only the part
         # before the separator when that part already ends in a number (otherwise leave it alone).
-        head=re.split(r"\s+[&/]\s+", serialText, maxsplit=1)[0]
+        head=re.split(r"\s+(?:[&/]|(?:bound|combined) with)\s+", serialText, maxsplit=1)[0]
         if head != serialText and re.search(r"\d\s*$", head):
             serialText=head
+        # Some indexes have fanzine names ending in a date, which isn't a serial number.  But there may be one before the date.
+        dateless=RemoveTrailingDate(serialText)
+        if dateless != serialText:
+            serialText=dateless if re.search(r"(?:^|[ #N])\d{1,3}$", dateless) and " cw " not in dateless else ""     # cw=combined with
+
         # A title ending in "V4#5" gives a volume and number.  Match() only looks for that at the start of its string,
         # and takes the 5 for a whole number otherwise, so hand it just that part.
         m=re.search(r"\bV\d+\s*#\d+\w?$", serialText.strip())
@@ -502,6 +535,21 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         m=re.search(r"(?<![\d.])(\d+\.\d+)([A-Za-z])$", serialText.strip())
         if m is not None:
             ser=FanzineSerial(Num=float(m.group(1)), WSuffix=m.group(2))
+        # "Vol. 35, No. 52", "V1, #2", "V2N2" and "2:9" are also a volume and number.  Match() takes only the last number.
+        m=re.search(r"(?:\bV(?:ol(?:ume)?\.?)? ?(\d+)(?:, ?#|,? ?#?N(?:o\.?)? ?)|(?<= )(\d):)(\d+)$", serialText.strip(), re.IGNORECASE)
+        if m is not None:
+            ser=FanzineSerial(Vol=int(m.group(1) or m.group(2)), Num=int(m.group(3)))
+        # "101 1/2" is one number, too
+        m=re.search(r"(?<![\d.])(\d+) (\d+)/(\d+)$", serialText.strip())
+        if m is not None:
+            ser=FanzineSerial(Whole=round(int(m.group(1))+int(m.group(2))/int(m.group(3)), 3))
+
+        # When the name has the number from the column and then another one, the other one is something else's, e.g., "FR 186 - RPM 15"
+        # A part number ("Warhoon 28, part 1") is left as it is.
+        if wholeInt is not None and ser.Whole is not None and ser.Whole != wholeInt \
+                and re.search(r"(?<![\d./-])"+re.escape(str(wholeInt))+(r"0*" if "." in str(wholeInt) else "")+r"(?![\d/]|[-.]\d)", serialText) is not None \
+                and re.search(r"\b(?:part|pt|book|supplement)\.? ?\d+$", serialText.strip(), re.IGNORECASE) is None:
+            ser=FanzineSerial()
 
         # Some indexes have fanzine names ending in <month> <year>.  We'll detect these by looking for a trailing number between 1930 and 2050, and reject
         # getting vol/ser, etc., from the title if we find it.

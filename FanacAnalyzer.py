@@ -838,6 +838,10 @@ def main():
                     elif len(toks) == 1:
                         apas.append(toks[0])
                         mailingNums.append("")
+                # A Fantasy Rotator's number is also the number of the Cult mailing it was in, which fanac.org rarely lists.
+                if issue.SeriesName == "Fantasy Rotator" and number != "" and "CULT" not in apas:
+                    apas.append("CULT")
+                    mailingNums.append(number.removeprefix("#"))
                 apa="; ".join(apas)
                 mailing="; ".join(mailingNums)
 
