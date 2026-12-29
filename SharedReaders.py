@@ -497,6 +497,11 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         elif wholeInt == numFromColumn:
             wsuffix=numalpha
 
+    # A number is only a number within a volume if there is a volume.  Without one, it's the whole number.
+    if volInt is None and wholeInt is None and numInt is not None:
+        wholeInt, wsuffix=numInt, numsuffix
+        numInt, numsuffix=None, None
+
     return FanzineSerial(Vol=volInt, Num=numInt, NumSuffix=numsuffix, Whole=wholeInt, WSuffix=wsuffix)
 
 
