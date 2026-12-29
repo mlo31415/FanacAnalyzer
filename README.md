@@ -53,6 +53,7 @@ is ignored, so you can annotate entries.
 | `control-BogusEditors.txt` | names to leave out of the by-editor listings — "et al", "various" |
 | `control-Ignore Page Count Errors.txt` | fanzines which genuinely have no page count, so the run should not complain. `*` matches any run of characters |
 | `control-NoCrossReference.txt` | names which should never get a "see …" signpost in the alphabetical listing |
+| `control-NotDoubleIssues.txt` | issues whose names look like double issues but aren't, such as "Gemzine 4-11". A real double issue gets both its numbers in `Fanac.csv` |
 | `control-OnlyThisReport.txt` | name one or more reports here to generate only those. For debugging |
 
 The three marked "for debugging" are steering switches rather than settings, and are not in git.

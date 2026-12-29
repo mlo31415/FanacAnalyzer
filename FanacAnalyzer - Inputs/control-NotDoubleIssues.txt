@@ -1,0 +1,14 @@
+# Issues which are not double issues, although their names look like it: "Gemzine 4-11" is Volume 4, Number 11.
+# (A real double issue is one like "Fanews 195-196", and gets both its numbers in Fanac.csv.)
+# Format: one per line, a piece of the issue's name.  Any issue whose name contains it is not taken for a double issue.  Case is ignored.
+# ("#" marks a comment and everything from the # to the end of the line is ignored)
+# Used by FanacAnalyzer's Great Index report (Fanac.csv)
+
+Index
+Mailing
+Gemzine 4-
+Booklist                        # "Booklist 8-44" is August 1944
+Memphen 76, pg
+Filksong Manual
+North Americon Nebula Times     # May be four issues scanned together
+Philosophical Gas 14-19         # Probably a collected edition: 14 to 19 have their own rows, too

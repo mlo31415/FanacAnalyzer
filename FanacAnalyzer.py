@@ -794,6 +794,9 @@ def main():
             # can't be split into clean single names.
             editorSep=re.compile(r"\s*[,/&]\s*")
 
+            # Issues whose names look like double issues, but aren't
+            notDoubleIssues=[x.casefold() for x in ReadList(InputFilePathname(rootDir, "control-NotDoubleIssues.txt"), isFatal=True)]
+
             for issue in fanacIssueList:
                 # Fall back to the series editor when the issue itself names none.
                 editor=issue.Editor if issue.Editor != "" else issue.Series.Editor
@@ -813,6 +816,9 @@ def main():
                 fis=issue.FIS
                 number=str(fis.FS).strip() if fis is not None and not fis.FS.IsEmpty() else ""
                 date=str(fis.FD).strip() if fis is not None and not fis.FD.IsEmpty() else ""
+                # A double issue gets all its numbers, e.g., "#195-196"
+                if issue.Temp and not any(x in issue.IssueName.casefold() for x in notDoubleIssues):
+                    number=issue.Temp
 
                 pages=issue.RawPagecount if issue.RawPagecount > 0 else ""
                 # issue.URL is built with os.path.join, which puts a Windows backslash at the directory boundary; a URL

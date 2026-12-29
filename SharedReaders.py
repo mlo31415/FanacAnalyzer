@@ -165,6 +165,7 @@ def DecodeTableRow(columnHeaders: list[str], tableRow: list[TextAndHref], iRow: 
     # And save the results
     fi=FanzineIssueInfo(IssueName=title.Text, DirURL=dirUrl, PageFilename=title.Url, FIS=fis, Position=iRow, Pagecount=pages, Editor=ed, Country=country, Mailings=mailings,
                         FanzineType=fanzineType, AlphabetizeIndividually=alphabetizeIndividually)
+    fi.Temp=DoubleIssueNumber(columnHeaders, tableRow, title.Text, ser)     # Used by the Great Index report
     if fi.IssueName == "<not found>" and fi.FIS.Vol is None and fi.FIS.Year is None and fi.FIS.MonthNum is None:
         Log(f"   ****Skipping null table row (#1): {fi}")
         return None
@@ -381,6 +382,52 @@ def SplitAlphaFromNumber(text: str|None) -> tuple[str|None, str]:
 #==============================================================================
 # Given the contents of various table columns, attempt to extract serial information
 # This uses InterpretSerial for detailed decoding
+# Find the numbers of a double (or longer) issue in a name or a number column: "Fanews 195-196" --> "195-196".  Returns "" if there are none.
+def FindNumberRange(text: str) -> str:
+    if re.fullmatch(r"\d+(, \d+)+ and \d+", text.strip()):     # "7, 8 and 10"
+        return text.strip()
+
+    # The number before a fraction ("4 2/3") doesn't count, nor do the parts of a date ("8/16/78")
+    m=re.search(r"(?<![\d./])(?<!\d[ -])(\d+(?:\.\d+)?)((?: ?- ?\d+(?:\.\d+)?)+| ?(?:&|/|\band\b) ?\d+)(?![\d/-]|\.\d)", text)
+    if m is None:
+        return ""
+    first=m.group(1)
+    last=re.findall(r"[\d.]+", m.group(2))[-1]
+    if 1 < len(last) < len(first):      # "253-59" is 253-259
+        last=first[:-len(last)]+last
+    if float(first) >= float(last):     # "Descant 15-1" is a volume and number
+        return ""
+    if "-" not in m.group(2) and float(last) != float(first)+1:     # "1 & 3" is two issues
+        return ""
+    if any(1900 <= float(x) <= 2100 for x in (first, last)):        # Years
+        return ""
+    return first+"-"+last
+
+
+#=============================================================================================
+# The full number of a double (or longer) issue, e.g., "V3#2-3 (#22-23)".  Returns "" for an ordinary issue.
+# A FanzineSerial holds single numbers only, so it keeps just one of a double issue's numbers.
+def DoubleIssueNumber(columnHeaders: list[str], row: list[TextAndHref], name: str, ser: FanzineSerial) -> str:
+    wholeText=GetCellValueByColHeader(columnHeaders, row, "Whole").Text
+    whole=FindNumberRange(wholeText)
+    num=FindNumberRange(GetCellValueByColHeader(columnHeaders, row, "Number").Text)
+    if ser.Vol is None and whole == "":     # Without a volume, the number is the whole number
+        whole, num=num, ""
+
+    # The name wins over the columns, but "V10#3-4" gives the numbers within the volume
+    if re.search(r"\bV\d+\s*#\d+ ?-", name) is None:
+        whole=FindNumberRange(name) or whole
+    if whole == "" and num == "":
+        return ""
+
+    if whole == "" and wholeText != "" and ser.Whole is not None:
+        whole=str(ser.Whole)+ser.WSuffix
+    if ser.Vol is None or (num == "" and ser.Num is None):
+        return "#"+whole
+    return f"V{ser.Vol}#{num or str(ser.Num)+ser.NumSuffix}"+(f" (#{whole})" if whole != "" else "")
+
+
+#============================================================================================
 def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: str, titleText: str) -> FanzineSerial:
     wholeInt=None
     volInt=None
