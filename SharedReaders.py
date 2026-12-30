@@ -527,6 +527,9 @@ def ExtractSerialNumber(volText: str, numText: str, wholeText: str, volNumText: 
         if dateless != serialText:
             serialText=dateless if re.search(r"(?:^|[ #N])\d{1,3}$", dateless) and " cw " not in dateless else ""     # cw=combined with
 
+        # "Shangri-L'Affaires 39 Series B" is number 39.  Match() finds no number in it, and takes the C of "4 Series C" for the Roman numeral 100.
+        serialText=re.sub(r"(\d[a-z]?) Series [A-Z]$", r"\1", serialText.strip())
+
         # A title ending in "V4#5" gives a volume and number.  Match() only looks for that at the start of its string,
         # and takes the 5 for a whole number otherwise, so hand it just that part.
         m=re.search(r"\bV\d+\s*#\d+\w?$", serialText.strip())
